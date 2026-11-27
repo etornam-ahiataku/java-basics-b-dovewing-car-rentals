@@ -1,103 +1,107 @@
-# Dovewing Car Rentals — Design Notes
+# Dovewing Car Rentals — Rental Tracker
 
-This is a simple Java rebuild of the Dovewing Car Rental Tracker program. The aim is to keep the original business behaviour while making the model safer and easier to extend.
+A Java rebuild of the Dovewing Car Rental Tracker. It keeps the original business behaviour while making the model safer and easier to extend: a vehicle can never be both available and rented, and each vehicle category owns its own deposit rule.
 
-## What you need
+## Documentation
 
-- Java JDK 17 or newer
-- An IDE such as IntelliJ IDEA, Eclipse, or VS Code, or a terminal
-- Maven can be used to compile the project
+- [DIAGNOSIS.md](DIAGNOSIS.md) — findings about the inherited code, ranked by severity.
+- [UML.md](UML.md) — class diagrams for the original and rebuilt designs, plus the design notes.
+- [Design notes](#design-notes) below — rules, fixes, added feature and the commercial van assumption.
 
-## Project folders
+## Requirements
+
+- Java JDK 21 or newer (the Maven build targets release 21)
+- Maven (optional)
+
+## Project layout
 
 ```text
 dovewing-car-rentals/
   DIAGNOSIS.md
   UML.md
   README.md
-  NOTES.md
   pom.xml
   src/
     main/java/com/dovewing/rentaltracker/
-      CommercialVan.java
-      Depot.java
-      Rental.java
-      RentalReporter.java
-      RentalStatus.java
-      RentalTracker.java
-      RentalTrackerDemo.java
-      Renter.java
-      RenterType.java
+      RentalTracker.java        entry point
+      RentalTrackerDemo.java    example day, built on Depot methods
+      RentalReporter.java       console output
+      Depot.java                renting, returning, fleet and renters
       Vehicle.java
-      VehicleCategory.java
+      CommercialVan.java
+      Renter.java
+      Rental.java
+      VehicleCategory.java      per-category deposit policy
       VehicleStatus.java
+      RenterType.java
+      RentalStatus.java
     test/java/com/dovewing/rentaltracker/
       RentalTrackerTest.java
 ```
 
-Each public class is stored in its own file, and the classes are organised under the `com.dovewing.rentaltracker` package.
+All classes are in the `com.dovewing.rentaltracker` package.
 
 ## Run the program
 
-The project is plain Java with no external dependencies. JDK 21 or higher is recommended.
+The main class is `com.dovewing.rentaltracker.RentalTracker`.
 
-### Directly with the JDK
+With the JDK only:
 
 ```bash
 javac -d out src/main/java/com/dovewing/rentaltracker/*.java
 java -cp out com.dovewing.rentaltracker.RentalTracker
 ```
 
-### With Maven
+With Maven:
 
 ```bash
 mvn compile
 java -cp target/classes com.dovewing.rentaltracker.RentalTracker
 ```
 
-The program demonstrates two normal rentals, the return of the Prado, and a rejected second rental attempt for the Vitz. It then prints the end-of-day report and Ama's rental history.
+The demo rents the Vitz and the Prado, returns the Prado, and shows that a second rental of the Vitz is declined. It then prints the end-of-day report and Ama's rental history.
 
-## Run the simple tests
+## Run the tests
 
-The tests are written in normal Java, so you do not need JUnit or any additional framework.
+The tests are plain Java and need no test framework:
 
 ```bash
 javac -d out src/main/java/com/dovewing/rentaltracker/*.java src/test/java/com/dovewing/rentaltracker/RentalTrackerTest.java
 java -cp out com.dovewing.rentaltracker.RentalTrackerTest
 ```
 
-You should see:
+The last line of output should be:
 
 ```text
 All simple tests passed.
 ```
 
-## Original rules
+The tests cover the available-or-rented invariant across a full rent/return cycle, the member deposit waiver for economy and premium cars, the van deposit, input validation, and an end-to-end run of the demo.
+
+## Design notes
+
+### Original rules (kept)
 
 - Rental cost is the daily rate multiplied by the number of days.
-- Casual customers pay the vehicle's listed deposit.
-- Members do not pay a deposit for ordinary cars in the original example.
+- Casual renters pay the vehicle's listed deposit.
+- Members pay no deposit on economy and premium cars.
 - Returning a vehicle makes it available again.
 - The end-of-day report shows the fleet and any active rentals.
 
-## Fixes
+### Fixes
 
-- A vehicle that is already rented cannot be rented again.
-- Rental days must be greater than zero.
-- A vehicle must belong to the depot before it can be rented.
-- Important fields are private, and getters are used to read them.
-- Customer rental history now contains rental records, including returned rentals.
-- Vehicle category and status are represented as enums rather than raw strings.
-- The available/rented invariant is enforced so a vehicle cannot be both available and rented at once.
+- A vehicle that is already rented cannot be rented again. Only `Depot` can change a vehicle's status, because `markRented` and `markAvailable` are package-private.
+- Rental days must be greater than zero, and the renter and vehicle must belong to the depot.
+- Category, status and renter type are enums, so invalid values cannot be created.
+- Deposit rules live on `VehicleCategory`, so changing one category cannot break another.
+- Fields are private; lists are returned as copies.
+- Console output is in `RentalReporter` and the example day is in `RentalTrackerDemo`, so the domain classes do not print.
+- IDs come from per-class counters that are unique within one running program and restart on every launch.
 
-## Added feature
+### Added feature
 
-- The extra feature is the customer rental-history list. It helps the front desk answer questions about previous rentals.
+Customer rental history: each `Renter` keeps its `Rental` records, including returned ones, so the front desk can answer questions about past rentals.
 
-## Commercial van rule
+### Commercial van rule
 
-The `CommercialVan` type is included and follows the business rule used by the project: the configured deposit is charged for every renter type. This is implemented through the vehicle category policy rather than a placeholder exception.
-
-## Related documentation
-
-See `DIAGNOSIS.md` for the findings about the inherited code and `UML.md` for the class design notes for both the original structure and the rebuilt design.
+The business has not yet confirmed the van deposit rule. The current assumption is that the van's configured deposit is charged to every renter, with no member waiver. It is set in `VehicleCategory.COMMERCIAL_VAN` and is the only place to change once the rule is confirmed.
