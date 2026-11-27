@@ -11,6 +11,10 @@ public class RentalTrackerTest {
         testInvalidRentalDaysAreRejected();
         testInvalidConstructionInputsAreRejected();
         testRentalRejectsUnavailableVehicle();
+        testVehicleIsNeverAvailableAndRentedAtOnce();
+        testMemberDepositIsWaivedForPremiumCars();
+        testReturnWithoutActiveRentalIsRejected();
+        testDemoScenarioRunsWithoutErrors();
         System.out.println("All simple tests passed.");
     }
 
@@ -135,6 +139,68 @@ public class RentalTrackerTest {
 
         check(rentalWasRejected, "A rental record must not be created for an unavailable vehicle.");
         check(car.getStatus() == VehicleStatus.RENTED, "Rejected rental must not change vehicle state.");
+    }
+
+    /** Walks a full rent/return/rent cycle and checks the invariant after every step. */
+    private static void testVehicleIsNeverAvailableAndRentedAtOnce() {
+        Depot depot = new Depot("Test Depot");
+        Vehicle car = new Vehicle("Toyota Vitz", "AA-7777-22", 150, 500,
+                VehicleCategory.ECONOMY);
+        Renter first = new Renter("First Customer", RenterType.CASUAL);
+        Renter second = new Renter("Second Customer", RenterType.CASUAL);
+        depot.addVehicle(car);
+        depot.addRenter(first);
+        depot.addRenter(second);
+        assertAvailabilityInvariant(depot);
+
+        depot.rent(first, car, 1);
+        check(car.getStatus() == VehicleStatus.RENTED, "Vehicle should be rented after rent().");
+        assertAvailabilityInvariant(depot);
+
+        depot.returnVehicle(car);
+        check(car.getStatus() == VehicleStatus.AVAILABLE, "Vehicle should be available after return.");
+        assertAvailabilityInvariant(depot);
+
+        depot.rent(second, car, 1);
+        check(car.getStatus() == VehicleStatus.RENTED, "Vehicle should be rentable again after return.");
+        check(depot.getRentals().size() == 2, "Both rentals should be recorded.");
+        assertAvailabilityInvariant(depot);
+    }
+
+    private static void testMemberDepositIsWaivedForPremiumCars() {
+        Depot depot = new Depot("Test Depot");
+        Vehicle prado = new Vehicle("Toyota Prado", "AA-8888-22", 600, 2000,
+                VehicleCategory.PREMIUM);
+        Renter member = new Renter("Member Customer", RenterType.MEMBER);
+        depot.addVehicle(prado);
+        depot.addRenter(member);
+
+        Rental rental = depot.rent(member, prado, 2);
+        check(rental.getDeposit() == 0.0, "A member should not pay a premium car deposit.");
+        check(rental.getCost() == 1200.0, "Cost should be daily rate times days.");
+    }
+
+    private static void testReturnWithoutActiveRentalIsRejected() {
+        Depot depot = new Depot("Test Depot");
+        Vehicle car = new Vehicle("Toyota Vitz", "AA-9999-22", 150, 500,
+                VehicleCategory.ECONOMY);
+        depot.addVehicle(car);
+
+        boolean returnWasRejected = false;
+        try {
+            depot.returnVehicle(car);
+        } catch (IllegalStateException exception) {
+            returnWasRejected = true;
+        }
+
+        check(returnWasRejected, "Returning a vehicle with no active rental should be rejected.");
+        check(car.getStatus() == VehicleStatus.AVAILABLE, "A rejected return must not change vehicle state.");
+        assertAvailabilityInvariant(depot);
+    }
+
+    /** The demo is built on Depot methods, so running it exercises the real scenario end to end. */
+    private static void testDemoScenarioRunsWithoutErrors() {
+        new RentalTrackerDemo().run();
     }
 
     private static void assertAvailabilityInvariant(Depot depot) {
