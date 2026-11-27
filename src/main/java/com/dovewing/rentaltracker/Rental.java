@@ -4,6 +4,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Records one rental of a vehicle by a renter. */
 public class Rental {
+    /**
+     * Process-wide ID sequence. IDs are unique within one running JVM only; they
+     * are not persisted and restart at 1 on every launch. AtomicInteger keeps
+     * allocation safe if objects are ever created from more than one thread.
+     */
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
 
     private final int id;

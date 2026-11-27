@@ -4,6 +4,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Stores information about a vehicle in the rental fleet. */
 public class Vehicle {
+    /**
+     * Process-wide ID sequence. IDs are unique within one running JVM only; they
+     * are not persisted and restart at 1 on every launch. AtomicInteger keeps
+     * allocation safe if objects are ever created from more than one thread.
+     */
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
 
     private final int id;
