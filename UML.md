@@ -62,8 +62,17 @@ Most of the work is placed inside `Depot`. Many fields are public, and `Rental` 
 ```mermaid
 classDiagram
     class RentalTracker {
-        +main(String[] args) void
-        -printRental(Rental) void
+        +main(String[] args)$ void
+    }
+    class RentalTrackerDemo {
+        ~run() void
+    }
+    class RentalReporter {
+        ~printRental(Rental) void
+        ~printReturn(Vehicle) void
+        ~printRentalDeclined(IllegalStateException) void
+        ~printDepotReport(Depot) void
+        ~printRentalHistory(Renter) void
     }
     class Depot {
         -String name
@@ -74,30 +83,29 @@ classDiagram
         +addRenter(Renter) void
         +rent(Renter, Vehicle, int) Rental
         +returnVehicle(Vehicle) void
-        +printReport() void
+        +getVehicles() List~Vehicle~
+        +getRentals() List~Rental~
     }
     class Vehicle {
         -int id
         -String model
-        -String reg
+        -String registration
         -double dailyRate
         -double deposit
-        -String category
-        -String status
+        -VehicleCategory category
+        -VehicleStatus status
         +calculateDeposit(Renter) double
-        +markRented() void
-        +markAvailable() void
-        +getStatus() String
+        ~markRented() void
+        ~markAvailable() void
+        +getStatus() VehicleStatus
     }
-    class CommercialVan {
-        +calculateDeposit(Renter) double
-    }
+    class CommercialVan
     class Renter {
         -int id
         -String name
-        -String kind
+        -RenterType renterType
         -List~Rental~ history
-        +addRentalToHistory(Rental) void
+        ~addRentalToHistory(Rental) void
         +getHistory() List~Rental~
     }
     class Rental {
@@ -107,41 +115,73 @@ classDiagram
         -int days
         -double cost
         -double deposit
-        -String status
-        +markReturned() void
+        -RentalStatus status
+        ~markReturned() void
+    }
+    class VehicleCategory {
+        <<enumeration>>
+        ECONOMY
+        PREMIUM
+        COMMERCIAL_VAN
+        +calculateDeposit(Renter, double) double
+    }
+    class VehicleStatus {
+        <<enumeration>>
+        AVAILABLE
+        RENTED
+    }
+    class RenterType {
+        <<enumeration>>
+        CASUAL
+        MEMBER
+    }
+    class RentalStatus {
+        <<enumeration>>
+        ACTIVE
+        RETURNED
     }
 
-    RentalTracker --> Depot : uses
+    RentalTracker --> RentalTrackerDemo : starts
+    RentalTrackerDemo --> Depot : drives scenario
+    RentalTrackerDemo --> RentalReporter : prints results
     Depot "1" o-- "many" Vehicle : manages
     Depot "1" o-- "many" Renter : manages
     Depot "1" o-- "many" Rental : records
     Vehicle <|-- CommercialVan : extends
+    Vehicle --> VehicleCategory : deposit policy
+    Vehicle --> VehicleStatus
+    Renter --> RenterType
+    Rental --> RentalStatus
     Rental --> Vehicle : rented vehicle
     Rental --> Renter : customer
     Renter "1" --> "many" Rental : rental history
 ```
 
+`~` marks package-private members. Status changes (`markRented`, `markAvailable`, `markReturned`) are package-private, so only `Depot` can move a vehicle between `AVAILABLE` and `RENTED`.
+
 ### What each class does
 
 | Class | Responsibility |
 |---|---|
-| `RentalTracker` | Starts the program and shows the example day. |
-| `Depot` | Adds vehicles and renters, handles renting and returning, and prints the report. |
-| `Vehicle` | Stores common vehicle details and the normal car deposit rule. |
-| `CommercialVan` | Represents a van and provides a separate place for its future deposit rule. |
-| `Renter` | Stores customer details and their rental history. |
+| `RentalTracker` | Program entry point; only starts the demo. |
+| `RentalTrackerDemo` | Builds the example day by calling `Depot` methods. |
+| `RentalReporter` | Formats rentals, returns, declines and the end-of-day report for the console. |
+| `Depot` | Adds vehicles and renters and is the only place that rents and returns vehicles. |
+| `Vehicle` | Stores vehicle details and asks its `VehicleCategory` for the deposit. |
+| `CommercialVan` | A van whose category is `COMMERCIAL_VAN`. |
+| `VehicleCategory` | Owns each category's deposit policy, including the member waiver. |
+| `Renter` | Stores customer details, membership type and rental history. |
 | `Rental` | Stores the details and status of one rental. |
 
 ## 3. Design notes and conclusion
 
-Please refer to the `NOTES.md` in the dir for the notes in the update
-
-- The main fix is in `Depot.rent()`: it checks that the vehicle is available before saving a rental. It also checks that the renter and vehicle have been added to the depot and that the number of days is positive.
-
-+ The extra feature is customer rental history. `Renter` stores the actual `Rental` objects, so returned rentals remain available for a later customer enquiry.
+- The main fix is in `Depot.rent()`: it checks that the vehicle is available before saving a rental. It also checks that the renter and vehicle have been added to the depot and that the number of days is positive. `Rental` repeats the day and availability checks so a record can never be built for an unavailable vehicle.
+- Deposit rules live on `VehicleCategory`, not on `Vehicle`. Changing the premium rule cannot affect economy cars, and a new category only needs a new enum constant.
+- The extra feature is customer rental history. `Renter` stores the actual `Rental` objects, so returned rentals remain available for a later customer enquiry.
+- Console output is in `RentalReporter`, and the example scenario is in `RentalTrackerDemo`, so the domain classes do not print anything.
 
 #### Note for Commercial Vans
 
- * The business has not supplied the commercial-van deposit rules. So that will be updates when the rule comes up.
+The business has not supplied a specific van deposit rule. The working assumption is that the van's configured deposit is charged to every renter, with no member waiver (`COMMERCIAL_VAN(false)` in `VehicleCategory`). If the business confirms a different rule, only that enum constant needs to change.
 
-**Conclusion:** the rebuilt prevents the main booking mistake in the original. Each class has a clear job, and the commercial-van deposit decision has a clear place to be added once the business provides the details.
+**Conclusion:** the rebuild prevents the main booking mistake in the original. Each class has a clear job, and deposit rules have one place to change.
