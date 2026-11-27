@@ -32,7 +32,7 @@ The double-booking problem is the first priority. Before a rental is saved, `Dep
 
 ## Additional Expansion Notes
 
-The business has said that it expects to add commercial vans with their own deposit rules. Those rules have not been supplied. A  rebuild will includes a `CommercialVan` class, but it does not guess the deposit amount or member discount. CommercialVan rentals are blocked until the business confirms the rule.
+The business has said that it expects to add commercial vans with their own deposit rules. Those rules have not been supplied. The rebuild includes a working `CommercialVan` class: as a stated assumption, the van's configured deposit is charged to every renter with no member waiver. The rule lives in `VehicleCategory.COMMERCIAL_VAN`, so it can be changed in one place once the business confirms it. See `UML.md` for the design notes.
 - **Repository:** [etornam-ahiataku/dovewing-car-rental-lab](https://github.com/etornam-ahiataku/java-basics-b-dovewing-car-rentals)
 
 - **Maintainer:** Etornam Ahiataku
